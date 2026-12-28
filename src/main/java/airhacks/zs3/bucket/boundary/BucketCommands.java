@@ -7,7 +7,7 @@ import airhacks.zsigv4.ZSigV4;
 /// The command-line entry: performs one operation of the map per call.
 public interface BucketCommands {
 
-    String VERSION = "2026-12-28.1";
+    String VERSION = "2026-12-28.2";
 
     static void run(List<String> arguments) {
         var outcome = perform(arguments, System.getenv());
@@ -35,7 +35,7 @@ public interface BucketCommands {
             if (args.bucket().isEmpty()) {
                 return Outcome.failed("the bucket is missing: name it with -bucket or configure it");
             }
-            var objects = new BucketMap(ZSigV4.from(environment), args.bucket(), args.prefix());
+            var objects = new S3Map(ZSigV4.from(environment), args.bucket(), args.prefix());
             return perform(command, args.words().subList(1, args.words().size()), objects);
         } catch (IllegalArgumentException e) {
             return Outcome.failed(e.getMessage() + " (see -help)");
@@ -46,7 +46,7 @@ public interface BucketCommands {
         }
     }
 
-    static Outcome perform(Command command, List<String> operands, BucketMap objects) {
+    static Outcome perform(Command command, List<String> operands, S3Map objects) {
         return switch (command) {
             case LIST -> list(objects);
             case GET -> get(objects, operands.getFirst());
@@ -57,34 +57,34 @@ public interface BucketCommands {
         };
     }
 
-    static Outcome list(BucketMap objects) {
+    static Outcome list(S3Map objects) {
         return Outcome.printed(objects.keySet().stream()
                 .map(key -> key + "\n")
                 .collect(Collectors.joining()));
     }
 
-    static Outcome get(BucketMap objects, String key) {
+    static Outcome get(S3Map objects, String key) {
         var value = objects.get(key);
         return value == null ? absent(key) : Outcome.printed(value);
     }
 
-    static Outcome put(BucketMap objects, String key, String value) {
+    static Outcome put(S3Map objects, String key, String value) {
         objects.store(key, value);
         return stored(key);
     }
 
-    static Outcome putIfAbsent(BucketMap objects, String key, String value) {
+    static Outcome putIfAbsent(S3Map objects, String key, String value) {
         var present = objects.putIfAbsent(key, value);
         return present == null ? stored(key) : Outcome.notApplied("the key '%s' is already present".formatted(key));
     }
 
-    static Outcome replace(BucketMap objects, String key, String expected, String value) {
+    static Outcome replace(S3Map objects, String key, String expected, String value) {
         return objects.replace(key, expected, value)
                 ? stored(key)
                 : Outcome.notApplied("the key '%s' does not hold the expected value".formatted(key));
     }
 
-    static Outcome remove(BucketMap objects, String key) {
+    static Outcome remove(S3Map objects, String key) {
         return objects.remove(key) == null ? absent(key) : Outcome.done("removed '%s'".formatted(key));
     }
 

@@ -1,10 +1,10 @@
-import airhacks.zs3.bucket.boundary.BucketMap;
+import airhacks.zs3.bucket.boundary.S3Map;
 import airhacks.zsigv4.ZSigV4;
 
 /// Views see all pages of the prefix and nothing outside of it, and read values only when asked.
 void main() throws Exception {
     try (var s3 = new FakeS3()) {
-        var bucket = new BucketMap(ZSigV4.from(s3.environment()), "fake-bucket", "config/");
+        var bucket = new S3Map(ZSigV4.from(s3.environment()), "fake-bucket", "config/");
         assert bucket.isEmpty() && bucket.size() == 0 && bucket.keySet().stream().toList().isEmpty() : "expected an empty map";
 
         var keys = List.of("a", "b c+d", "e/f", "g&<h>", "ü");
@@ -51,7 +51,7 @@ void main() throws Exception {
     }
 }
 
-void objectRemovedWhileIteratingIsSkipped(FakeS3 s3, BucketMap bucket) {
+void objectRemovedWhileIteratingIsSkipped(FakeS3 s3, S3Map bucket) {
     s3.objects.clear();
     s3.put("config/1", "1");
     s3.put("config/2", "2");
@@ -63,7 +63,7 @@ void objectRemovedWhileIteratingIsSkipped(FakeS3 s3, BucketMap bucket) {
     expect(List.of("1"), seen);
 }
 
-void putAllStoresBelowThePrefix(FakeS3 s3, BucketMap bucket) {
+void putAllStoresBelowThePrefix(FakeS3 s3, S3Map bucket) {
     s3.objects.clear();
     bucket.putAll(Map.of("x", "1", "y", "2"));
     expect(Set.of("config/x", "config/y"), Set.copyOf(s3.objects.keySet()));

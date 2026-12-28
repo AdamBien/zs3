@@ -6,9 +6,9 @@ import module java.base;
 /// The inherited spliterator and `toArray` would list the bucket once more, only to learn the size.
 class KeyView extends AbstractSet<String> {
 
-    BucketMap objects;
+    S3Map objects;
 
-    KeyView(BucketMap objects) {
+    KeyView(S3Map objects) {
         this.objects = objects;
     }
 

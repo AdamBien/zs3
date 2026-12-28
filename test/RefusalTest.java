@@ -1,9 +1,9 @@
-import airhacks.zs3.bucket.boundary.BucketMap;
+import airhacks.zs3.bucket.boundary.S3Map;
 import airhacks.zsigv4.ZSigV4;
 
 /// What the map refuses leaves the bucket untouched, and what S3 refuses is never taken for an absent key.
 void main() throws Exception {
-    record Case(String name, Class<? extends Exception> expected, int requests, Consumer<BucketMap> operation) {}
+    record Case(String name, Class<? extends Exception> expected, int requests, Consumer<S3Map> operation) {}
     var untouched = List.of(
         new Case("clear", UnsupportedOperationException.class, 0, Map::clear),
         new Case("containsValue", UnsupportedOperationException.class, 0, m -> m.containsValue("1")),
@@ -18,7 +18,7 @@ void main() throws Exception {
     try (var s3 = new FakeS3()) {
         s3.put("a", "1");
         s3.objects.put("binary", new byte[] {(byte) 0xff, (byte) 0xfe});
-        var bucket = new BucketMap(ZSigV4.from(s3.environment()), "fake-bucket", "");
+        var bucket = new S3Map(ZSigV4.from(s3.environment()), "fake-bucket", "");
         for (var c : untouched) {
             s3.requestCount();
             refused(c.name(), c.expected(), () -> c.operation().accept(bucket));
@@ -27,13 +27,13 @@ void main() throws Exception {
             assert s3.objects.size() == 2 : c.name() + ": expected the bucket untouched but got " + s3.objects.keySet();
         }
 
-        var missing = new BucketMap(ZSigV4.from(s3.environment()), "missing-bucket", "");
+        var missing = new S3Map(ZSigV4.from(s3.environment()), "missing-bucket", "");
         refused("get, missing bucket", ZSigV4.Failure.class, () -> missing.get("k"));
         refused("containsKey, missing bucket", ZSigV4.Failure.class, () -> missing.containsKey("k"));
         refused("putIfAbsent, missing bucket", ZSigV4.Failure.class, () -> missing.putIfAbsent("k", "1"));
         refused("isEmpty, missing bucket", ZSigV4.Failure.class, missing::isEmpty);
         refused("bucket name with a path", IllegalArgumentException.class,
-            () -> new BucketMap(ZSigV4.from(s3.environment()), "bucket/other", ""));
+            () -> new S3Map(ZSigV4.from(s3.environment()), "bucket/other", ""));
     }
 }
 

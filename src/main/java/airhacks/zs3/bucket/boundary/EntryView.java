@@ -6,9 +6,9 @@ import module java.base;
 /// The inherited spliterator and `toArray` would list the bucket once more, only to learn the size.
 class EntryView extends AbstractSet<Map.Entry<String, String>> {
 
-    BucketMap objects;
+    S3Map objects;
 
-    EntryView(BucketMap objects) {
+    EntryView(S3Map objects) {
         this.objects = objects;
     }
 

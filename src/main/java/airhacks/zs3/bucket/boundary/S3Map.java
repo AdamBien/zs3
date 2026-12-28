@@ -14,13 +14,13 @@ import airhacks.zsigv4.ZSigV4;
 /// A failed request throws [ZSigV4.Failure]. After an `UNAVAILABLE` it is unknown whether a write took place.
 ///
 /// Differs from the contract of `Map`: `equals` and `hashCode` go by identity, `containsValue` is not supported.
-public class BucketMap extends AbstractMap<String, String> implements ConcurrentMap<String, String> {
+public class S3Map extends AbstractMap<String, String> implements ConcurrentMap<String, String> {
 
     S3Bucket bucket;
     String prefix;
 
     /// The prefix is literal: `config/` for the keys of a folder, an empty text for the whole bucket.
-    public BucketMap(ZSigV4 access, String bucket, String prefix) {
+    public S3Map(ZSigV4 access, String bucket, String prefix) {
         this.bucket = new S3Bucket(access, bucket);
         this.prefix = Objects.requireNonNull(prefix);
     }

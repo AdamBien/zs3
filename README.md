@@ -36,11 +36,11 @@ java -jar zbo/zs3.jar -bucket my-bucket putIfAbsent lock "$HOSTNAME" && ./migrat
 With `zbo/zs3.jar` on the classpath:
 
 ```java
-import airhacks.zs3.bucket.boundary.BucketMap;
+import airhacks.zs3.bucket.boundary.S3Map;
 import airhacks.zsigv4.ZSigV4;
 
 void main() {
-    var config = new BucketMap(ZSigV4.fromEnvironment(), "my-bucket", "config/");
+    var config = new S3Map(ZSigV4.fromEnvironment(), "my-bucket", "config/");
 
     config.put("greeting", "hello");                          // stores the object config/greeting
     var acquired = config.putIfAbsent("lock", "me") == null;

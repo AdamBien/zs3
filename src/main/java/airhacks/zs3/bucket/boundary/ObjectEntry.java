@@ -5,11 +5,11 @@ import module java.base;
 /// An entry that reads its value from the bucket once, when it is asked for it.
 class ObjectEntry implements Map.Entry<String, String> {
 
-    BucketMap objects;
+    S3Map objects;
     String key;
     String value;
 
-    ObjectEntry(BucketMap objects, String key) {
+    ObjectEntry(S3Map objects, String key) {
         this.objects = objects;
         this.key = key;
     }

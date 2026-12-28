@@ -1,4 +1,4 @@
-import airhacks.zs3.bucket.boundary.BucketMap;
+import airhacks.zs3.bucket.boundary.S3Map;
 import airhacks.zsigv4.ZSigV4;
 
 static final int WRITERS = 8;
@@ -6,7 +6,7 @@ static final int INCREMENTS = 10;
 
 /// A writer that was faster is never overwritten unseen: the operation decides again on what the rival left.
 void main() throws Exception {
-    record Case(String name, String before, String rival, Function<BucketMap, Object> operation, Object answer, String after) {}
+    record Case(String name, String before, String rival, Function<S3Map, Object> operation, Object answer, String after) {}
     var cases = List.of(
         new Case("putIfAbsent loses", null, "r", m -> m.putIfAbsent("k", "2"), "r", "r"),
         new Case("put answers the value of the rival", "1", "r", m -> m.put("k", "2"), "r", "2"),
@@ -18,7 +18,7 @@ void main() throws Exception {
         new Case("remove answers the value of the rival", "1", "r", m -> m.remove("k"), "r", null),
         new Case("merge includes the rival", "1", "r", m -> m.merge("k", "2", String::concat), "r2", "r2"));
     try (var s3 = new FakeS3()) {
-        var bucket = new BucketMap(ZSigV4.from(s3.environment()), "fake-bucket", "");
+        var bucket = new S3Map(ZSigV4.from(s3.environment()), "fake-bucket", "");
         for (var c : cases) {
             write(s3, c.before());
             s3.rival.set(() -> write(s3, c.rival()));
@@ -33,14 +33,14 @@ void main() throws Exception {
 }
 
 /// S3 answers 409 when it cannot decide between two writers; the key may still be absent.
-void undecidedConflictIsRepeated(FakeS3 s3, BucketMap bucket) {
+void undecidedConflictIsRepeated(FakeS3 s3, S3Map bucket) {
     s3.objects.clear();
     s3.refusal.set("ConditionalRequestConflict");
     var answer = bucket.putIfAbsent("k", "2");
     assert answer == null && "2".equals(s3.text("k")) : "expected the write to be repeated but got %s, stored %s".formatted(answer, s3.text("k"));
 }
 
-void noIncrementIsLost(FakeS3 s3, BucketMap bucket) throws Exception {
+void noIncrementIsLost(FakeS3 s3, S3Map bucket) throws Exception {
     s3.objects.clear();
     try (var writers = Executors.newVirtualThreadPerTaskExecutor()) {
         var done = writers.invokeAll(Collections.nCopies(WRITERS, () -> {

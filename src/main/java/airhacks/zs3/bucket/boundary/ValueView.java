@@ -6,9 +6,9 @@ import module java.base;
 /// The inherited spliterator and `toArray` would list the bucket once more, only to learn the size.
 class ValueView extends AbstractCollection<String> {
 
-    BucketMap objects;
+    S3Map objects;
 
-    ValueView(BucketMap objects) {
+    ValueView(S3Map objects) {
         this.objects = objects;
     }
 

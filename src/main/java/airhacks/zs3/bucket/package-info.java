@@ -2,7 +2,7 @@
 /// > Offers the objects of one bucket whose keys start with a prefix as the entries of a `ConcurrentMap`.
 ///
 /// ## Boundary
-/// - `BucketMap` — for Java code
+/// - `S3Map` — for Java code
 /// - `BucketCommands` — for the command line
 ///
 /// ## Decisions

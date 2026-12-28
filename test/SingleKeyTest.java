@@ -1,4 +1,4 @@
-import airhacks.zs3.bucket.boundary.BucketMap;
+import airhacks.zs3.bucket.boundary.S3Map;
 import airhacks.zsigv4.ZSigV4;
 
 /// Every operation on a single key answers and stores what a ConcurrentHashMap would.
@@ -29,7 +29,7 @@ void main() throws Exception {
         new Case("merge present", "1", m -> m.merge("k", "2", String::concat)),
         new Case("umlaut and emoji", "äöü 🚀", m -> m.put("k", "ß 🎉")));
     try (var s3 = new FakeS3()) {
-        var bucket = new BucketMap(ZSigV4.from(s3.environment()), "fake-bucket", "config/");
+        var bucket = new S3Map(ZSigV4.from(s3.environment()), "fake-bucket", "config/");
         for (var c : cases) {
             var reference = new ConcurrentHashMap<String, String>();
             s3.objects.clear();
