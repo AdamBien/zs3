@@ -1,29 +1,20 @@
 # zs3
 
-An Amazon S3 bucket as a `java.util.concurrent.ConcurrentMap`: get, put, remove and iterate over objects like `Map` entries. Atomic `putIfAbsent` and `replace` via S3 conditional writes, lazily loaded values, requests signed with SigV4. A Java 25 CLI in a single executable JAR, built with [zb](https://github.com/AdamBien/zb). No AWS SDK, zero dependencies. For small text objects, not streaming.
+zs3 offers the objects of an Amazon S3 bucket as the entries of a `java.util.concurrent.ConcurrentMap`, to Java code and at the command line. `putIfAbsent`, `replace`, `remove` and `merge` are atomic across JVMs through S3 conditional requests. Plain Java 25, no AWS SDK, zero dependencies. For text objects that fit into memory, not for streaming.
 
-## Use in Java
+## Prerequisites
 
-```java
-var settings = new BucketMap(ZSigV4.fromEnvironment(), "my-bucket", "config/");
+Java 25+ to run. [zb](https://github.com/AdamBien/zb) and [zunit](https://github.com/AdamBien/zunit) on the `PATH` to build.
 
-settings.put("greeting", "hello");                       // object config/greeting
-settings.putIfAbsent("lock", "me");                      // null: the lock is taken
-settings.merge("counter", "1", this::sum);               // atomic across JVMs
-settings.keySet().stream().filter(this::isOutdated);     // lists page by page, reads no object
-```
-
-The prefix is given at construction and is literal: with `config`, instead of `config/`, the map also holds the keys of `configuration/`. An empty prefix is the whole bucket.
-
-`BucketMap` is a `ConcurrentMap<String, String>`; in a test, a `ConcurrentHashMap` replaces it.
-
-## Use at the command line
+## Build and run
 
 ```
 zb
 java -jar zbo/zs3.jar -bucket my-bucket -prefix config/ put greeting hello
 java -jar zbo/zs3.jar -bucket my-bucket -prefix config/ get greeting
 ```
+
+`zb` compiles, packages `zbo/zs3.jar` and runs the tests against a stand-in for S3, without AWS access.
 
 | Command | Effect |
 |---|---|
@@ -34,36 +25,53 @@ java -jar zbo/zs3.jar -bucket my-bucket -prefix config/ get greeting
 | `replace <key> <expected> <value>` | store the value if the key holds the expected one |
 | `remove <key>` | remove the key and its value |
 
-Options (`-bucket`, `-prefix`, `-help`, `-version`) come before the command and take a value as `-bucket name` or `-bucket:name`. What follows the command belongs to it, so a value may start with `-`.
+Options come before the command; `-help` lists them. The exit status is 0 when done, 1 when not applied (the key is absent, already present or holds another value) and 2 when failed, so a script can tell a lock held by someone else from an outage:
 
-| Exit status | Meaning |
-|---|---|
-| 0 | done |
-| 1 | not applied: the key is absent, already present or holds another value |
-| 2 | failed: invalid command line, missing access, or S3 refused or did not answer |
+```
+java -jar zbo/zs3.jar -bucket my-bucket putIfAbsent lock "$HOSTNAME" && ./migrate.sh
+```
 
-## Requests
+## Use in Java
+
+With `zbo/zs3.jar` on the classpath:
+
+```java
+import airhacks.zs3.bucket.boundary.BucketMap;
+import airhacks.zsigv4.ZSigV4;
+
+void main() {
+    var config = new BucketMap(ZSigV4.fromEnvironment(), "my-bucket", "config/");
+
+    config.put("greeting", "hello");                          // stores the object config/greeting
+    var acquired = config.putIfAbsent("lock", "me") == null;
+    config.merge("log", "started\n", String::concat);         // appends, even with concurrent writers
+    config.keySet().stream().limit(10).forEach(IO::println);  // reads no object
+}
+```
+
+The prefix is literal: `config` also matches `configuration/`, an empty prefix is the whole bucket. Declare fields and parameters as `ConcurrentMap<String, String>` and a `ConcurrentHashMap` replaces the bucket in tests.
+
+### Requests
 
 | Operation | Requests |
 |---|---|
-| `get`, `containsKey`, `store` | 1 |
-| `putIfAbsent` | 1 when the key is absent, else 2 |
-| `put`, `replace`, `remove` | 2, because they return or compare the previous value |
-| `isEmpty` | 1 |
+| `get`, `containsKey`, `isEmpty`, `store` | 1 |
+| `put`, `putIfAbsent`, `replace`, `remove` | up to 2, more when another writer interferes |
 | `size`, `keySet` | 1 per 1000 keys |
-| `values`, `entrySet` with values | 1 per 1000 keys and 1 per value read |
+| `values`, `entrySet` | 1 per 1000 keys, and 1 per value read |
 
-When another writer changes the object in between, the operation reads it again and decides again. `store(key, value)` replaces without reading; the command `put` uses it.
+`store` is `put` without the previous value.
 
-## Where it differs from a map in memory
+### Differences from a map in memory
 
-- `clear` and `containsValue` throw an `UnsupportedOperationException`, as does removing through `keySet`, `values` or `entrySet`.
+- `clear`, `containsValue` and removing through a view throw an `UnsupportedOperationException`: one call would empty or download the bucket.
 - `equals` and `hashCode` go by identity, `toString` names the bucket and the prefix.
-- Iterating is weakly consistent. `getValue` of an entry whose object was removed throws an `IllegalStateException`; `forEach` and `values` skip it.
-- Values are UTF-8 text. Reading any other object throws an `UncheckedIOException`.
+- `getValue` of an entry whose object was removed throws an `IllegalStateException`; `forEach` and `values` skip it.
+- Reading an object that is not UTF-8 text throws an `UncheckedIOException`.
 - A failed request throws a `ZSigV4.Failure` and is not repeated. After the kind `UNAVAILABLE` it is unknown whether a write took place.
 - Objects are written as `text/plain; charset=utf-8`; replacing an object drops its metadata.
-- Keys that are empty or have a `.` or `..` segment are refused.
+
+The reasons are in the [package doc](src/main/java/airhacks/zs3/bucket/package-info.java).
 
 ## AWS access
 
@@ -74,25 +82,21 @@ From the environment only:
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | required |
 | `AWS_SESSION_TOKEN` | required for temporary credentials |
 | `AWS_REGION`, else `AWS_DEFAULT_REGION` | region of the bucket, `us-east-1` when neither is set |
-| `AWS_ENDPOINT_URL_S3` | address of an S3-compatible service; it has to support `If-Match` and `If-None-Match` for writes and deletes |
+| `AWS_ENDPOINT_URL_S3` | address of an S3-compatible service; it has to support `If-None-Match` on PUT and `If-Match` on PUT and DELETE |
 
-After an AWS SSO sign-in:
+After an AWS SSO sign-in, the AWS CLI exports the credentials:
 
 ```
 eval "$(aws configure export-credentials --format env)"
 ```
 
-The access needs `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject` and `s3:ListBucket`. Without `s3:ListBucket`, S3 answers a missing key with "access denied" instead of "not found", so an absent key is reported as a failure.
+Required permissions: `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject` and `s3:ListBucket`. Without `s3:ListBucket`, S3 denies access to an absent key instead of reporting it as absent.
 
 ## Configuration
 
-Optional. `bucket` and `prefix` are read from `~/.zs3/app.properties`, then `./app.properties`, then `-D` system properties; a later source wins, and an option wins over all of them.
+Optional defaults for `-bucket` and `-prefix`, read from `~/.zs3/app.properties`, then `./app.properties`, then `-D` system properties; a later source wins, an option wins over all of them.
 
 ```properties
 bucket=my-bucket
 prefix=config/
 ```
-
-## Build and test
-
-Java 25+, [zb](https://github.com/AdamBien/zb) and [zunit](https://github.com/AdamBien/zunit). `zb` compiles, packages `zbo/zs3.jar` and runs the tests in `test/` against a stand-in for S3; they need no AWS access.
