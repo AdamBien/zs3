@@ -19,6 +19,17 @@ public class S3Map extends AbstractMap<String, String> implements ConcurrentMap<
     S3Bucket bucket;
     String prefix;
 
+    /// The whole bucket, with the AWS access found in the environment.
+    public static S3Map of(String bucket) {
+        return of(bucket, "");
+    }
+
+    /// The keys that start with the prefix, with the AWS access found in the environment.
+    /// Missing access is reported by the first request.
+    public static S3Map of(String bucket, String prefix) {
+        return new S3Map(ZSigV4.fromEnvironment(), bucket, prefix);
+    }
+
     /// The prefix is literal: `config/` for the keys of a folder, an empty text for the whole bucket.
     public S3Map(ZSigV4 access, String bucket, String prefix) {
         this.bucket = new S3Bucket(access, bucket);

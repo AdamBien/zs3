@@ -37,10 +37,9 @@ With `zbo/zs3.jar` on the classpath:
 
 ```java
 import airhacks.zs3.bucket.boundary.S3Map;
-import airhacks.zsigv4.ZSigV4;
 
 void main() {
-    var config = new S3Map(ZSigV4.fromEnvironment(), "my-bucket", "config/");
+    var config = S3Map.of("my-bucket", "config/");
 
     config.put("greeting", "hello");                          // stores the object config/greeting
     var acquired = config.putIfAbsent("lock", "me") == null;
@@ -49,7 +48,7 @@ void main() {
 }
 ```
 
-The prefix is literal: `config` also matches `configuration/`, an empty prefix is the whole bucket. Declare fields and parameters as `ConcurrentMap<String, String>` and a `ConcurrentHashMap` replaces the bucket in tests.
+The prefix is literal: `config` also matches `configuration/`, `S3Map.of("my-bucket")` is the whole bucket. The constructor takes a given `ZSigV4` instead of the access in the environment. Declare fields and parameters as `ConcurrentMap<String, String>` and a `ConcurrentHashMap` replaces the bucket in tests.
 
 ### Requests
 

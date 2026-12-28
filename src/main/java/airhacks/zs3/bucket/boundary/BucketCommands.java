@@ -7,7 +7,7 @@ import airhacks.zsigv4.ZSigV4;
 /// The command-line entry: performs one operation of the map per call.
 public interface BucketCommands {
 
-    String VERSION = "2026-12-28.2";
+    String VERSION = "2026-12-28.3";
 
     static void run(List<String> arguments) {
         var outcome = perform(arguments, System.getenv());
