@@ -14,7 +14,7 @@
 /// - D6 — `containsKey` reads the object. _(why: the answer to a HEAD request does not tell a missing object from a missing bucket)_
 /// - D7 — Keys with a `.` or `..` segment are refused. _(why: a proxy that resolves them would reach another object, or another bucket)_
 /// - D8 — No request is repeated after a failure. _(why: the caller knows whether an unanswered write may be sent twice)_
-/// - D9 — `S3Map.of` takes the AWS access from the environment, the constructor takes a given one. _(rejected: a builder, for one required and one optional setting)_
+/// - D9 — `S3Map.of` takes the AWS access from the environment, the constructor takes a given one. The region can be given to `of`. _(why: the environment belongs to the host application, which may use buckets in several regions; rejected: a builder, for one required and two optional settings)_
 /// - D10 — The bucket has to exist; a missing one is reported, never created. The script `zs3bucket` creates and deletes buckets. _(why: a mistyped name would create a bucket, and a lock in it would exclude nobody; rejected: creating it at the first write)_
 ///
 /// ## Out of scope

@@ -2,12 +2,11 @@ package airhacks.zs3.bucket.boundary;
 
 import module java.base;
 import airhacks.zs3.console.control.Log;
+import airhacks.zs3.version.control.Version;
 import airhacks.zsigv4.ZSigV4;
 
 /// The command-line entry: performs one operation of the map per call.
 public interface BucketCommands {
-
-    String VERSION = "2026-12-31.4";
 
     static void run(List<String> arguments) {
         var outcome = perform(arguments, System.getenv());
@@ -29,7 +28,7 @@ public interface BucketCommands {
                 return Outcome.printed(usage());
             }
             if (args.version()) {
-                return Outcome.printed("zs3 " + VERSION + "\n");
+                return Outcome.printed("zs3 " + Version.current() + "\n");
             }
             var command = Command.from(args.words());
             if (args.bucket().isEmpty()) {

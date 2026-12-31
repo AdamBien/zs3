@@ -1,6 +1,6 @@
 # zs3
 
-zs3 offers the objects of an Amazon S3 bucket as the entries of a `java.util.concurrent.ConcurrentMap`, to Java code and at the command line. `putIfAbsent`, `replace`, `remove` and `merge` are atomic across JVMs through S3 conditional requests. Plain Java 25, no AWS SDK, zero dependencies. For text objects that fit into memory, not for streaming.
+zs3 offers the objects of an Amazon S3 bucket as the entries of a `java.util.concurrent.ConcurrentMap`, to Java applications and at the command line. `putIfAbsent`, `replace`, `remove` and `merge` are atomic across JVMs through S3 conditional requests. Plain Java 25, no AWS SDK, zero dependencies. For text objects that fit into memory, not for streaming.
 
 ## Prerequisites
 
@@ -12,32 +12,13 @@ An existing bucket, and the [AWS access](#aws-access) in the environment. zs3 do
 ./zs3bucket create my-bucket
 ```
 
-## Build and run
+## Build
 
 ```
 zb
-java -jar zbo/zs3.jar -bucket my-bucket -prefix config/ put greeting hello
-java -jar zbo/zs3.jar -bucket my-bucket -prefix config/ get greeting
 ```
 
-`zb` compiles, packages `zbo/zs3.jar` and runs the tests against a stand-in for S3, without AWS access.
-
-| Command | Effect |
-|---|---|
-| `list` | print the keys, one per line |
-| `get <key>` | print the value, without a line break added |
-| `put <key> <value>` | store the value, replacing a present one |
-| `putIfAbsent <key> <value>` | store the value if the key is absent |
-| `replace <key> <expected> <value>` | store the value if the key holds the expected one |
-| `remove <key>` | remove the key and its value |
-
-Options come before the command; `-help` lists them. The exit status is 0 when done, 1 when not applied (the key is absent, already present or holds another value) and 2 when failed, so a script can tell a lock held by someone else from an outage. This migration runs once, because the lock is never removed:
-
-```
-java -jar zbo/zs3.jar -bucket my-bucket putIfAbsent lock "$HOSTNAME" && ./migrate.sh
-```
-
-After an outage the lock may be stored nevertheless; `get lock` tells who holds it.
+`zb` compiles, packages `zbo/zs3.jar` and runs the tests against a stand-in for S3, without AWS access. The version is kept in `version.txt` and incremented with [zbump](https://github.com/AdamBien/zeeds/blob/main/zbump).
 
 ## Use in Java
 
@@ -56,7 +37,7 @@ void main() {
 }
 ```
 
-The prefix is literal: `config` also matches `configuration/`, `S3Map.of("my-bucket")` is the whole bucket. The constructor takes a given `ZSigV4` instead of the access in the environment. Declare fields and parameters as `ConcurrentMap<String, String>` and a `ConcurrentHashMap` replaces the bucket in tests.
+The prefix is literal: `config` also matches `configuration/`, `S3Map.of("my-bucket")` is the whole bucket. `S3Map.of("my-bucket", "config/", "eu-central-1")` names the region of the bucket, for an application whose environment names another one or none. The constructor takes a given `ZSigV4` instead of the access in the environment. Declare fields and parameters as `ConcurrentMap<String, String>` and a `ConcurrentHashMap` replaces the bucket in tests.
 
 ### Requests
 
@@ -81,9 +62,42 @@ The prefix is literal: `config` also matches `configuration/`, `S3Map.of("my-buc
 
 The reasons are in the [package doc](src/main/java/airhacks/zs3/bucket/package-info.java).
 
+## Use at the command line
+
+```
+java -jar zbo/zs3.jar -bucket my-bucket -prefix config/ put greeting hello
+java -jar zbo/zs3.jar -bucket my-bucket -prefix config/ get greeting
+```
+
+| Command | Effect |
+|---|---|
+| `list` | print the keys, one per line |
+| `get <key>` | print the value, without a line break added |
+| `put <key> <value>` | store the value, replacing a present one |
+| `putIfAbsent <key> <value>` | store the value if the key is absent |
+| `replace <key> <expected> <value>` | store the value if the key holds the expected one |
+| `remove <key>` | remove the key and its value |
+
+Options come before the command; `-help` lists them. The exit status is 0 when done, 1 when not applied (the key is absent, already present or holds another value) and 2 when failed, so a script can tell a lock held by someone else from an outage. This migration runs once, because the lock is never removed:
+
+```
+java -jar zbo/zs3.jar -bucket my-bucket putIfAbsent lock "$HOSTNAME" && ./migrate.sh
+```
+
+After an outage the lock may be stored nevertheless; `get lock` tells who holds it.
+
+### Configuration
+
+Optional defaults for `-bucket` and `-prefix`, read from `~/.zs3/app.properties`, then `./app.properties`, then `-D` system properties; a later source wins, an option wins over all of them.
+
+```properties
+bucket=my-bucket
+prefix=config/
+```
+
 ## AWS access
 
-From the environment only:
+`S3Map.of` and the command line read it from the environment; a region given to `S3Map.of` replaces the one found there:
 
 | Variable | Meaning |
 |---|---|
@@ -101,13 +115,4 @@ export AWS_REGION="$(aws configure get region)"
 
 Required permissions: `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject` and `s3:ListBucket`. Without `s3:ListBucket`, S3 denies access to an absent key instead of reporting it as absent.
 
-`zs3bucket` reads the same variables; a region given as the last argument replaces the one of the environment. zs3 itself takes the region from the environment only. `create` requires `s3:CreateBucket` and `s3:ListBucket`, `delete` requires `s3:DeleteBucket`.
-
-## Configuration
-
-Optional defaults for `-bucket` and `-prefix`, read from `~/.zs3/app.properties`, then `./app.properties`, then `-D` system properties; a later source wins, an option wins over all of them.
-
-```properties
-bucket=my-bucket
-prefix=config/
-```
+`zs3bucket` reads the same variables; a region given as the last argument replaces the one of the environment. `create` requires `s3:CreateBucket` and `s3:ListBucket`, `delete` requires `s3:DeleteBucket`.

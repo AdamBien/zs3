@@ -3,6 +3,7 @@ package airhacks.zs3.bucket.boundary;
 import module java.base;
 import airhacks.zs3.bucket.control.S3Bucket;
 import airhacks.zs3.bucket.entity.ObjectKey;
+import airhacks.zs3.bucket.entity.Region;
 import airhacks.zs3.bucket.entity.StoredObject;
 import airhacks.zsigv4.ZSigV4;
 
@@ -28,6 +29,18 @@ public class S3Map extends AbstractMap<String, String> implements ConcurrentMap<
     /// Missing access is reported by the first request.
     public static S3Map of(String bucket, String prefix) {
         return new S3Map(ZSigV4.fromEnvironment(), bucket, prefix);
+    }
+
+    /// The keys that start with the prefix, in a bucket of the given region.
+    /// The credentials are found in the environment, its region is ignored.
+    public static S3Map of(String bucket, String prefix, String region) {
+        return new S3Map(access(new Region(region)), bucket, prefix);
+    }
+
+    static ZSigV4 access(Region region) {
+        var environment = new HashMap<>(System.getenv());
+        environment.put(ZSigV4.REGION, region.name());
+        return ZSigV4.from(environment);
     }
 
     /// The prefix is literal: `config/` for the keys of a folder, an empty text for the whole bucket.

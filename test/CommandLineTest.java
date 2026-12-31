@@ -3,6 +3,7 @@ import airhacks.zs3.configuration.control.ZCfg;
 
 /// Each row runs one command line against a bucket holding `config/a=1`.
 void main() throws Exception {
+    var version = Files.readString(Path.of("version.txt"));
     record Case(List<String> line, int status, String output, String report, String after) {}
     var bucket = "-bucket:fake-bucket";
     var prefix = "-prefix:config/";
@@ -23,6 +24,7 @@ void main() throws Exception {
         new Case(List.of("-unknown", "list"), 2, "", "-unknown", "1"),
         new Case(List.of("-bucket"), 2, "", "names no value", "1"),
         new Case(List.of("put", "a"), 2, "", "put <key> <value>", "1"),
+        new Case(List.of("-version"), 0, "zs3 " + version + "\n", "", "1"),
         new Case(List.of("drop"), 2, "", "'drop' is unknown", "1"),
         new Case(List.of(), 2, "", "command is missing", "1"));
     System.setProperty("bucket", "fake-bucket");
