@@ -6,6 +6,15 @@ zs3 offers the objects of an Amazon S3 bucket as the entries of a `java.util.con
 
 Java 25+ to run. [zb](https://github.com/AdamBien/zb) and [zunit](https://github.com/AdamBien/zunit) on the `PATH` to build.
 
+An existing bucket. zs3 does not create one, the script [`zs3bucket`](zs3bucket) does; it needs nothing but Java 25:
+
+```
+./zs3bucket create my-bucket
+./zs3bucket delete my-bucket
+```
+
+`create` uses the region of the environment, `delete` removes only an empty bucket. The exit status is 0 when done, 1 when the bucket is already present or absent and 2 when failed.
+
 ## Build and run
 
 ```
@@ -90,6 +99,8 @@ eval "$(aws configure export-credentials --format env)"
 ```
 
 Required permissions: `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject` and `s3:ListBucket`. Without `s3:ListBucket`, S3 denies access to an absent key instead of reporting it as absent.
+
+`zs3bucket` reads the same variables and requires `s3:CreateBucket` and `s3:ListBucket` to create, `s3:DeleteBucket` to delete.
 
 ## Configuration
 
