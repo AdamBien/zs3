@@ -1,0 +1,53 @@
+name: Build and Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: corretto
+          java-version: '25'
+
+      - name: Extract version
+        id: version
+        run: echo "version=$(cat version.txt)" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch zb
+        run: curl -fL -o zb.jar https://github.com/AdamBien/zb/releases/latest/download/zb.jar
+
+      # On the PATH before the build, because zb may run zunit as its post-build hook.
+      - name: Fetch zunit
+        run: |
+          curl -fL --retry 8 --retry-delay 5 --retry-all-errors \
+            -o zunit \
+            https://raw.githubusercontent.com/AdamBien/zunit/main/zunit
+          chmod +x zunit
+          echo "$PWD" >> "$GITHUB_PATH"
+
+      - name: Build
+        run: java -jar zb.jar
+
+      # The hook of zb only warns when a test fails or zunit is missing. This step
+      # is the gate: without it a red suite would still be released.
+      - name: Test
+        run: zunit
+
+      - name: Create Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "v${{ steps.version.outputs.version }}.${{ github.run_number }}" \
+            zbo/zs3.jar \
+            --title "zs3 ${{ steps.version.outputs.version }} (build ${{ github.run_number }})" \
+            --generate-notes
