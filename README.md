@@ -64,10 +64,20 @@ The reasons are in the [package doc](src/main/java/airhacks/zs3/bucket/package-i
 
 ## Use at the command line
 
+Install the JAR and its launcher [`zs3`](zs3); after a new build repeat only the `cp`:
+
 ```
-java -jar zbo/zs3.jar -bucket my-bucket -prefix config/ put greeting hello
-java -jar zbo/zs3.jar -bucket my-bucket -prefix config/ get greeting
+mkdir -p ~/.zs3
+cp zbo/zs3.jar zs3 ~/.zs3/
+sudo ln -s ~/.zs3/zs3 /usr/local/bin/zs3
 ```
+
+```
+zs3 -bucket my-bucket -prefix config/ put greeting hello
+zs3 -bucket my-bucket -prefix config/ get greeting
+```
+
+Without the installation, `java -jar zbo/zs3.jar` takes the same arguments. It also starts faster, because the launcher is compiled at every call.
 
 | Command | Effect |
 |---|---|
@@ -81,14 +91,14 @@ java -jar zbo/zs3.jar -bucket my-bucket -prefix config/ get greeting
 Options come before the command; `-help` lists them. The exit status is 0 when done, 1 when not applied (the key is absent, already present or holds another value) and 2 when failed, so a script can tell a lock held by someone else from an outage. This migration runs once, because the lock is never removed:
 
 ```
-java -jar zbo/zs3.jar -bucket my-bucket putIfAbsent lock "$HOSTNAME" && ./migrate.sh
+zs3 -bucket my-bucket putIfAbsent lock "$HOSTNAME" && ./migrate.sh
 ```
 
-After an outage the lock may be stored nevertheless; `get lock` tells who holds it.
+After an outage the lock may be stored nevertheless; `get lock` tells who holds it. If `~/.zs3/zs3.jar` is missing, the launcher reports a compiler error and also ends with 1.
 
 ### Configuration
 
-Optional defaults for `-bucket` and `-prefix`, read from `~/.zs3/app.properties`, then `./app.properties`, then `-D` system properties; a later source wins, an option wins over all of them.
+Optional defaults for `-bucket` and `-prefix`, read from `~/.zs3/app.properties`, then `./app.properties`, then `-D` system properties of `java -jar`; a later source wins, an option wins over all of them.
 
 ```properties
 bucket=my-bucket

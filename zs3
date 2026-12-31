@@ -1,0 +1,7 @@
+#!/usr/bin/env -Sjava\_--source\_25\_-cp\_./zbo/zs3.jar
+
+import airhacks.App;
+
+void main(String... args) {
+    App.main(args);
+}
