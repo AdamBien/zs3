@@ -6,14 +6,11 @@ zs3 offers the objects of an Amazon S3 bucket as the entries of a `java.util.con
 
 Java 25+ to run. [zb](https://github.com/AdamBien/zb) and [zunit](https://github.com/AdamBien/zunit) on the `PATH` to build.
 
-An existing bucket. zs3 does not create one, the script [`zs3bucket`](zs3bucket) does; it needs nothing but Java 25:
+An existing bucket, and the [AWS access](#aws-access) in the environment. zs3 does not create buckets, the script [`zs3bucket`](zs3bucket) does:
 
 ```
 ./zs3bucket create my-bucket
-./zs3bucket delete my-bucket
 ```
-
-`create` uses the region of the environment, `delete` removes only an empty bucket. The exit status is 0 when done, 1 when the bucket is already present or absent and 2 when failed.
 
 ## Build and run
 
@@ -34,11 +31,13 @@ java -jar zbo/zs3.jar -bucket my-bucket -prefix config/ get greeting
 | `replace <key> <expected> <value>` | store the value if the key holds the expected one |
 | `remove <key>` | remove the key and its value |
 
-Options come before the command; `-help` lists them. The exit status is 0 when done, 1 when not applied (the key is absent, already present or holds another value) and 2 when failed, so a script can tell a lock held by someone else from an outage:
+Options come before the command; `-help` lists them. The exit status is 0 when done, 1 when not applied (the key is absent, already present or holds another value) and 2 when failed, so a script can tell a lock held by someone else from an outage. This migration runs once, because the lock is never removed:
 
 ```
 java -jar zbo/zs3.jar -bucket my-bucket putIfAbsent lock "$HOSTNAME" && ./migrate.sh
 ```
+
+After an outage the lock may be stored nevertheless; `get lock` tells who holds it.
 
 ## Use in Java
 
@@ -65,17 +64,18 @@ The prefix is literal: `config` also matches `configuration/`, `S3Map.of("my-buc
 |---|---|
 | `get`, `containsKey`, `isEmpty`, `store` | 1 |
 | `put`, `putIfAbsent`, `replace`, `remove` | up to 2, more when another writer interferes |
+| `merge`, `compute` | up to 3, more when another writer interferes |
 | `size`, `keySet` | 1 per 1000 keys |
 | `values`, `entrySet` | 1 per 1000 keys, and 1 per value read |
 
-`store` is `put` without the previous value.
+`store` is `put` without the previous value, only on `S3Map`.
 
 ### Differences from a map in memory
 
 - `clear`, `containsValue` and removing through a view throw an `UnsupportedOperationException`: one call would empty or download the bucket.
 - `equals` and `hashCode` go by identity, `toString` names the bucket and the prefix.
 - `getValue` of an entry whose object was removed throws an `IllegalStateException`; `forEach` and `values` skip it.
-- Reading an object that is not UTF-8 text throws an `UncheckedIOException`.
+- An object that is not UTF-8 text throws an `UncheckedIOException`, also from `put`, `replace` and `remove`, which read it first; `store` overwrites it.
 - A failed request throws a `ZSigV4.Failure` and is not repeated. After the kind `UNAVAILABLE` it is unknown whether a write took place.
 - Objects are written as `text/plain; charset=utf-8`; replacing an object drops its metadata.
 
@@ -90,17 +90,18 @@ From the environment only:
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | required |
 | `AWS_SESSION_TOKEN` | required for temporary credentials |
 | `AWS_REGION`, else `AWS_DEFAULT_REGION` | region of the bucket, `us-east-1` when neither is set |
-| `AWS_ENDPOINT_URL_S3` | address of an S3-compatible service; it has to support `If-None-Match` on PUT and `If-Match` on PUT and DELETE |
+| `AWS_ENDPOINT_URL_S3`, else `AWS_ENDPOINT_URL` | address of an S3-compatible service; it has to support `If-None-Match` on PUT and `If-Match` on PUT and DELETE |
 
-After an AWS SSO sign-in, the AWS CLI exports the credentials:
+After an AWS SSO sign-in, the AWS CLI exports the credentials, but not the region:
 
 ```
 eval "$(aws configure export-credentials --format env)"
+export AWS_REGION="$(aws configure get region)"
 ```
 
 Required permissions: `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject` and `s3:ListBucket`. Without `s3:ListBucket`, S3 denies access to an absent key instead of reporting it as absent.
 
-`zs3bucket` reads the same variables and requires `s3:CreateBucket` and `s3:ListBucket` to create, `s3:DeleteBucket` to delete.
+`zs3bucket` reads the same variables; a region given as the last argument replaces the one of the environment. zs3 itself takes the region from the environment only. `create` requires `s3:CreateBucket` and `s3:ListBucket`, `delete` requires `s3:DeleteBucket`.
 
 ## Configuration
 

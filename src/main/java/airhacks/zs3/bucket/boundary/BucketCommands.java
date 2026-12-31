@@ -7,7 +7,7 @@ import airhacks.zsigv4.ZSigV4;
 /// The command-line entry: performs one operation of the map per call.
 public interface BucketCommands {
 
-    String VERSION = "2026-12-28.3";
+    String VERSION = "2026-12-31.4";
 
     static void run(List<String> arguments) {
         var outcome = perform(arguments, System.getenv());
@@ -122,6 +122,7 @@ public interface BucketCommands {
 
                 The AWS access comes from the environment. After an AWS SSO sign-in:
                   eval "$(aws configure export-credentials --format env)"
+                  export AWS_REGION="$(aws configure get region)"
                 """.formatted(Command.usage(), Arg.usage());
     }
 }

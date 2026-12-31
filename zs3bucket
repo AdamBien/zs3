@@ -5,7 +5,7 @@ import module java.net.http;
 interface Boundary {
 
     String NAME = MethodHandles.lookup().lookupClass().getEnclosingClass().getName();
-    String VERSION = "2026-12-31.1";
+    String VERSION = "2026-12-31.3";
 
     static void run(List<String> arguments) {
         IO.println(NAME + " " + VERSION);
@@ -16,7 +16,7 @@ interface Boundary {
             IO.println(usage());
             return;
         }
-        var outcome = perform(arguments, ZSigV4.fromEnvironment());
+        var outcome = perform(arguments, System.getenv());
         if (outcome.status() != Entity.Outcome.DONE) {
             System.err.println(outcome.report());
             System.exit(outcome.status());
@@ -24,13 +24,14 @@ interface Boundary {
         IO.println(outcome.report());
     }
 
-    static Entity.Outcome perform(List<String> arguments, ZSigV4 access) {
-        if (arguments.size() != 2) {
-            return Entity.Outcome.failed("expected a command and a bucket (see -help)");
+    static Entity.Outcome perform(List<String> arguments, Map<String, String> environment) {
+        if (arguments.size() < 2 || arguments.size() > 3) {
+            return Entity.Outcome.failed("expected a command, a bucket and optionally a region (see -help)");
         }
         try {
             var command = arguments.getFirst();
-            var bucket = new Entity.BucketName(arguments.getLast());
+            var bucket = new Entity.BucketName(arguments.get(1));
+            var access = access(arguments, environment);
             return switch (command) {
                 case "create" -> Control.create(access, bucket)
                         ? Entity.Outcome.done("created '%s' in %s".formatted(bucket.name(), access.region()))
@@ -47,6 +48,16 @@ interface Boundary {
         }
     }
 
+    /// The region of the arguments replaces the one of the environment.
+    static ZSigV4 access(List<String> arguments, Map<String, String> environment) {
+        var region = new Entity.Region(arguments.size() == 3
+                ? arguments.getLast()
+                : ZSigV4.from(environment).region());
+        var regional = new HashMap<>(environment);
+        regional.put(ZSigV4.REGION, region.name());
+        return ZSigV4.from(regional);
+    }
+
     static String report(ZSigV4.Failure failure) {
         var kind = failure.kind().name().toLowerCase(Locale.ROOT).replace('_', ' ');
         return "%s: %s".formatted(kind, failure.reason());
@@ -54,11 +65,13 @@ interface Boundary {
 
     static String usage() {
         return """
-                Usage: %s <command> <bucket>
+                Usage: %s <command> <bucket> [region]
 
                 Commands:
-                  create    create the bucket in the region of the environment
+                  create    create the bucket in the region
                   delete    delete the bucket, refused by S3 unless it is empty
+
+                Without a region, AWS_REGION, then AWS_DEFAULT_REGION, then us-east-1 is used.
 
                 Options:
                   -help     show this help
@@ -68,6 +81,7 @@ interface Boundary {
 
                 The AWS access comes from the environment. After an AWS SSO sign-in:
                   eval "$(aws configure export-credentials --format env)"
+                  export AWS_REGION="$(aws configure get region)"
                 """.formatted(NAME);
     }
 }
@@ -158,6 +172,18 @@ interface Entity {
         public BucketName {
             if (!VALID.matcher(name).matches()) {
                 throw new IllegalArgumentException("'%s' is not a valid bucket name".formatted(name));
+            }
+        }
+    }
+
+    /// Becomes a part of the host the request is sent to.
+    record Region(String name) {
+
+        static final Pattern VALID = Pattern.compile("[a-z0-9-]+");
+
+        public Region {
+            if (!VALID.matcher(name).matches()) {
+                throw new IllegalArgumentException("'%s' is not a valid region".formatted(name));
             }
         }
     }

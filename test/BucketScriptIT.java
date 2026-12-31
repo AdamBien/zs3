@@ -15,6 +15,12 @@ void main() {
                 List.of("GET /new-bucket" + LISTING, "PUT /new-bucket " + EU_LOCATION)),
         new Case(us, List.of("create", "new-bucket"), 0, "created 'new-bucket' in us-east-1",
                 List.of("GET /new-bucket" + LISTING, "PUT /new-bucket")),
+        new Case(us, List.of("create", "new-bucket", eu), 0, "created 'new-bucket' in eu-central-1",
+                List.of("GET /new-bucket" + LISTING, "PUT /new-bucket " + EU_LOCATION)),
+        new Case(eu, List.of("create", "new-bucket", us), 0, "created 'new-bucket' in us-east-1",
+                List.of("GET /new-bucket" + LISTING, "PUT /new-bucket")),
+        new Case(us, List.of("create", "new-bucket", ""), 2, "'' is not a valid region", List.of()),
+        new Case("", List.of("create", "new-bucket"), 2, "'' is not a valid region", List.of()),
         new Case(us, List.of("create", "empty-bucket"), 1, "already present", List.of("GET /empty-bucket" + LISTING)),
         new Case(us, List.of("create", "raced-bucket"), 1, "already present",
                 List.of("GET /raced-bucket" + LISTING, "PUT /raced-bucket")),
@@ -24,7 +30,8 @@ void main() {
         new Case(us, List.of("delete", "filled-bucket"), 2, "BucketNotEmpty", List.of("DELETE /filled-bucket")),
         new Case(us, List.of("delete", "filled-bucket/key"), 2, "not a valid bucket name", List.of()),
         new Case(us, List.of("drop", "empty-bucket"), 2, "'drop' is unknown", List.of()),
-        new Case(us, List.of("delete"), 2, "expected a command and a bucket", List.of()));
+        new Case(us, List.of("delete"), 2, "expected a command, a bucket", List.of()),
+        new Case(us, List.of("delete", "empty-bucket", us, "more"), 2, "expected a command, a bucket", List.of()));
     cases.parallelStream().forEach(this::verify);
 }
 
