@@ -1,6 +1,6 @@
 # zs3
 
-zs3 offers the objects of an Amazon S3 bucket as the entries of a `java.util.concurrent.ConcurrentMap`, to Java applications and at the command line. `putIfAbsent`, `replace`, `remove` and `merge` are atomic across JVMs through S3 conditional requests. Plain Java 25, no AWS SDK, zero dependencies. For text objects that fit into memory, not for streaming.
+zs3 offers the objects of an Amazon S3 bucket as the entries of a `java.util.concurrent.ConcurrentMap`, to Java applications. `putIfAbsent`, `replace`, `remove` and `merge` are atomic across JVMs through S3 conditional requests. Plain Java 25, no AWS SDK, zero dependencies. For text objects that fit into memory, not for streaming.
 
 ## Prerequisites
 
@@ -20,7 +20,7 @@ zb
 
 `zb` compiles, packages `zbo/zs3.jar` and runs the tests against a stand-in for S3, without AWS access. The version is kept in `version.txt` and incremented with [zbump](https://github.com/AdamBien/zeeds/blob/main/zbump).
 
-## Use in Java
+## Use
 
 With `zbo/zs3.jar` on the classpath:
 
@@ -62,52 +62,22 @@ The prefix is literal: `config` also matches `configuration/`, `S3Map.of("my-buc
 
 The reasons are in the [package doc](src/main/java/airhacks/zs3/bucket/package-info.java).
 
-## Use at the command line
+## Demo
 
-Install the JAR and its launcher [`zs3`](zs3); after a new build repeat only the `cp`:
-
-```
-mkdir -p ~/.zs3
-cp zbo/zs3.jar zs3 ~/.zs3/
-sudo ln -s ~/.zs3/zs3 /usr/local/bin/zs3
-```
+The script [`zs3`](zs3) performs one operation of the map per call. It runs from the project root after a build:
 
 ```
-zs3 -bucket my-bucket -prefix config/ put greeting hello
-zs3 -bucket my-bucket -prefix config/ get greeting
+./zs3 my-bucket put greeting hello
+./zs3 my-bucket get greeting
+./zs3 my-bucket replace greeting hello bye
+./zs3 my-bucket list
 ```
 
-Without the installation, `java -jar zbo/zs3.jar` takes the same arguments. It also starts faster, because the launcher is compiled at every call.
-
-| Command | Effect |
-|---|---|
-| `list` | print the keys, one per line |
-| `get <key>` | print the value, without a line break added |
-| `put <key> <value>` | store the value, replacing a present one |
-| `putIfAbsent <key> <value>` | store the value if the key is absent |
-| `replace <key> <expected> <value>` | store the value if the key holds the expected one |
-| `remove <key>` | remove the key and its value |
-
-Options come before the command; `-help` lists them. The exit status is 0 when done, 1 when not applied (the key is absent, already present or holds another value) and 2 when failed, so a script can tell a lock held by someone else from an outage. This migration runs once, because the lock is never removed:
-
-```
-zs3 -bucket my-bucket putIfAbsent lock "$HOSTNAME" && ./migrate.sh
-```
-
-After an outage the lock may be stored nevertheless; `get lock` tells who holds it. If `~/.zs3/zs3.jar` is missing, the launcher reports a compiler error and also ends with 1.
-
-### Configuration
-
-Optional defaults for `-bucket` and `-prefix`, read from `~/.zs3/app.properties`, then `./app.properties`, then `-D` system properties of `java -jar`; a later source wins, an option wins over all of them.
-
-```properties
-bucket=my-bucket
-prefix=config/
-```
+`./zs3 -help` lists the commands and the exit status.
 
 ## AWS access
 
-`S3Map.of` and the command line read it from the environment; a region given to `S3Map.of` replaces the one found there:
+`S3Map.of` reads it from the environment; a region given to `S3Map.of` replaces the one found there:
 
 | Variable | Meaning |
 |---|---|
@@ -125,4 +95,4 @@ export AWS_REGION="$(aws configure get region)"
 
 Required permissions: `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject` and `s3:ListBucket`. Without `s3:ListBucket`, S3 denies access to an absent key instead of reporting it as absent.
 
-`zs3bucket` reads the same variables; a region given as the last argument replaces the one of the environment. `create` requires `s3:CreateBucket` and `s3:ListBucket`, `delete` requires `s3:DeleteBucket`.
+The script `zs3bucket` reads the same variables; a region given as the last argument replaces the one of the environment. `create` requires `s3:CreateBucket` and `s3:ListBucket`, `delete` requires `s3:DeleteBucket`.

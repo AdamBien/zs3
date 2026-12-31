@@ -2,8 +2,7 @@
 /// > Offers the objects of one bucket whose keys start with a prefix as the entries of a `ConcurrentMap`.
 ///
 /// ## Boundary
-/// - `S3Map` — for Java code
-/// - `BucketCommands` — for the command line
+/// - `S3Map`
 ///
 /// ## Decisions
 /// - D1 — The prefix is given at construction and is literal: `config/` and `config` are different prefixes. _(why: S3 has no folders; rejected: adding a missing `/`)_

@@ -1,7 +1,107 @@
 #!/usr/bin/env -Sjava\_--source\_25\_-cp\_./zbo/zs3.jar
 
-import airhacks.App;
+import airhacks.zs3.bucket.boundary.S3Map;
+import airhacks.zsigv4.ZSigV4;
+
+static final int DONE = 0;
+static final int NOT_APPLIED = 1;
+static final int FAILED = 2;
+
+String name = MethodHandles.lookup().lookupClass().getName();
+String version = "2026-12-31.1";
+
+/// The operation answers whether it was applied.
+enum Command {
+    LIST("list", (map, _) -> list(map)),
+    GET("get <key>", (map, operands) -> get(map, operands.getFirst())),
+    PUT("put <key> <value>", (map, operands) -> put(map, operands.getFirst(), operands.getLast())),
+    PUT_IF_ABSENT("putIfAbsent <key> <value>", (map, operands) -> map.putIfAbsent(operands.getFirst(), operands.getLast()) == null),
+    REPLACE("replace <key> <expected> <value>", (map, operands) -> map.replace(operands.getFirst(), operands.get(1), operands.getLast())),
+    REMOVE("remove <key>", (map, operands) -> map.remove(operands.getFirst()) != null);
+
+    String syntax;
+    BiPredicate<ConcurrentMap<String, String>, List<String>> operation;
+
+    Command(String syntax, BiPredicate<ConcurrentMap<String, String>, List<String>> operation) {
+        this.syntax = syntax;
+        this.operation = operation;
+    }
+
+    static Optional<Command> from(List<String> words) {
+        return Stream.of(values())
+                .filter(command -> command.matches(words))
+                .findFirst();
+    }
+
+    boolean matches(List<String> words) {
+        var expected = List.of(this.syntax.split(" "));
+        return words.size() == expected.size() && words.getFirst().equals(expected.getFirst());
+    }
+
+    static boolean list(ConcurrentMap<String, String> map) {
+        map.keySet().forEach(IO::println);
+        return true;
+    }
+
+    static boolean get(ConcurrentMap<String, String> map, String key) {
+        var value = map.get(key);
+        if (value == null) {
+            return false;
+        }
+        IO.println(value);
+        return true;
+    }
+
+    static boolean put(ConcurrentMap<String, String> map, String key, String value) {
+        map.put(key, value);
+        return true;
+    }
+}
+
+int run(List<String> arguments) {
+    if (arguments.equals(List.of("-version"))) {
+        IO.println(name + " " + version);
+        return DONE;
+    }
+    if (arguments.isEmpty() || arguments.equals(List.of("-help"))) {
+        IO.println(usage());
+        return DONE;
+    }
+    var words = arguments.subList(1, arguments.size());
+    var command = Command.from(words);
+    if (command.isEmpty()) {
+        System.err.println(usage());
+        return FAILED;
+    }
+    try {
+        var map = S3Map.of(arguments.getFirst());
+        if (command.get().operation.test(map, words.subList(1, words.size()))) {
+            return DONE;
+        }
+        System.err.println("not applied: the key is absent, already present or holds another value");
+        return NOT_APPLIED;
+    } catch (ZSigV4.Failure | IllegalArgumentException | UncheckedIOException e) {
+        System.err.println(e.getMessage());
+        return FAILED;
+    }
+}
+
+String usage() {
+    var commands = Stream.of(Command.values())
+            .map(command -> "  " + command.syntax)
+            .collect(Collectors.joining("\n"));
+    return """
+            Usage: ./%s <bucket> <command>
+
+            Commands:
+            %s
+
+            Exit status: 0 done, 1 not applied (key absent, present or changed), 2 failed
+
+            Runs from the project root after a build. The AWS access comes from the environment.
+            """.formatted(name, commands);
+}
 
 void main(String... args) {
-    App.main(args);
+    System.exit(run(List.of(args)));
 }
