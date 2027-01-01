@@ -1,26 +1,43 @@
 # zs3
 
-zs3 offers the objects of an Amazon S3 bucket as the entries of a `java.util.concurrent.ConcurrentMap`, to Java applications. `putIfAbsent`, `replace`, `remove` and `merge` are atomic across JVMs through S3 conditional requests. Plain Java 25, no AWS SDK, zero dependencies. For text objects that fit into memory, not for streaming.
+An Amazon S3 bucket as a `java.util.concurrent.ConcurrentMap`, in a single 31 KB JAR for Java 25+.
 
-## Prerequisites
+- **31 KB, zero dependencies.** Nothing but the Java standard library: no AWS SDK, no transitive dependencies, no configuration files.
+- **About 10 µs on top of the HTTP request.** Signing and mapping included, a `get` is as fast as the network and S3 allow ([measured](#overhead)).
+- **Few requests.** `get` and `store` send one, `keySet` one per 1000 keys. Values are read only when asked for ([all operations](#requests)).
+- **Atomic across JVMs.** `putIfAbsent`, `replace`, `remove` and `merge` use S3 conditional requests: a lock needs no additional service.
 
-Java 25+ to run. [zb](https://github.com/AdamBien/zb) and [zunit](https://github.com/AdamBien/zunit) on the `PATH` to build.
+For text objects that fit into memory, not for streaming.
 
-An existing bucket, and the [AWS access](#aws-access) in the environment. zs3 does not create buckets, the script [`zs3bucket`](zs3bucket) does:
+## Quick start
+
+No build tool required, only Java 25+ and an existing bucket. Download the JAR:
 
 ```
-./zs3bucket create my-bucket
+curl -o zs3.jar https://repo1.maven.org/maven2/com/airhacks/zs3/2027.01.01.09/zs3-2027.01.01.09.jar
 ```
 
-## Build
+Save as `Hello.java`, with the name of your bucket:
+
+```java
+import airhacks.zs3.bucket.boundary.S3Map;
+
+void main() {
+    var config = S3Map.of("my-bucket", "config/");
+    config.put("greeting", "hello");           // stores the object config/greeting
+    IO.println(config.get("greeting"));
+}
+```
+
+Export the [AWS access](#aws-access), here from the AWS CLI, and run it:
 
 ```
-zb
+eval "$(aws configure export-credentials --format env)"
+export AWS_REGION="$(aws configure get region)"
+java -cp zs3.jar Hello.java
 ```
 
-`zb` compiles, packages `zbo/zs3.jar` and runs the tests against a stand-in for S3, without AWS access. The version is kept in `version.txt` and incremented with [zbump](https://github.com/AdamBien/zeeds/blob/main/zbump).
-
-The manually started workflow [`Publish to Maven Central`](.github/workflows/central.yml) uploads `com.airhacks:zs3` in the version from `version.txt` with [zcentral](https://github.com/AdamBien/zcentral), which takes the metadata from [`.zb`](.zb). The upload is released in the Central Portal by hand.
+zs3 does not create buckets. Without one, run `./zs3bucket create my-bucket` with the script [`zs3bucket`](zs3bucket) from this repository.
 
 ## Use
 
@@ -34,7 +51,7 @@ zs3 is available from [Maven Central](https://central.sonatype.com/artifact/com.
 </dependency>
 ```
 
-With this dependency, or `zbo/zs3.jar` on the classpath:
+The operations of a `ConcurrentMap`, on S3:
 
 ```java
 import airhacks.zs3.bucket.boundary.S3Map;
@@ -42,7 +59,7 @@ import airhacks.zs3.bucket.boundary.S3Map;
 void main() {
     var config = S3Map.of("my-bucket", "config/");
 
-    config.put("greeting", "hello");                          // stores the object config/greeting
+    config.store("greeting", "hello");                        // one request, put needs two for the previous value
     var acquired = config.putIfAbsent("lock", "me") == null;
     config.merge("log", "started\n", String::concat);         // appends, even with concurrent writers
     config.keySet().stream().limit(10).forEach(IO::println);  // reads no object
@@ -56,7 +73,7 @@ The prefix is literal: `config` also matches `configuration/`, `S3Map.of("my-buc
 A single-file Java script needs no build of its own, the JAR is in the classpath of its shebang. An executable file `config`, without the extension `.java`:
 
 ```java
-#!/usr/bin/env -Sjava\_--source\_25\_-cp\_./zbo/zs3.jar
+#!/usr/bin/env -Sjava\_--source\_25\_-cp\_./zs3.jar
 
 import airhacks.zs3.bucket.boundary.S3Map;
 
@@ -66,7 +83,7 @@ void main(String... args) {
 }
 ```
 
-`./config my-bucket` prints the entries below `config/`. The path `./zbo/zs3.jar` is relative to the current directory; for a script on the `PATH`, name the JAR with `${HOME}` or an absolute path. In the shebang, `\_` stands for a blank.
+`./config my-bucket` prints the entries below `config/`. The path `./zs3.jar`, the download of the [quick start](#quick-start), is relative to the current directory; for a script on the `PATH`, name the JAR with `${HOME}` or an absolute path. In the shebang, `\_` stands for a blank.
 
 The script [`zs3`](zs3) is a complete example, see [Demo](#demo). Such scripts are written with the skill `java-cli-script` from [airails.dev](https://airails.dev).
 
@@ -96,6 +113,17 @@ Declare `Origin` in the application's base package instead of `airhacks.zs3`, an
 [ListObjectsV2]: https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListObjectsV2.html
 
 `store` is `put` without the previous value, only on `S3Map`.
+
+### Overhead
+
+Median of 20,000 sequential calls on a warm JVM, against a server on the same machine, over HTTP without TLS:
+
+| Call | Median |
+|---|---|
+| GET with a plain `java.net.http.HttpClient`, unsigned | 108 µs |
+| `S3Map.get` | 117 µs |
+
+Signing takes 3 µs of the difference. With S3 instead of a local server, the network and S3 determine the duration. All maps share one `HttpClient`, which reuses its connections.
 
 ### Differences from a map in memory
 
@@ -142,6 +170,18 @@ export AWS_REGION="$(aws configure get region)"
 Required permissions: `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject` and `s3:ListBucket`. Without `s3:ListBucket`, S3 denies access to an absent key instead of reporting it as absent.
 
 The script `zs3bucket` reads the same variables; a region given as the last argument replaces the one of the environment. `create` requires `s3:CreateBucket` and `s3:ListBucket`, `delete` requires `s3:DeleteBucket`.
+
+## Build
+
+Requires [zb](https://github.com/AdamBien/zb) and [zunit](https://github.com/AdamBien/zunit) on the `PATH`.
+
+```
+zb
+```
+
+`zb` compiles, packages `zbo/zs3.jar` and runs the tests against a stand-in for S3, without AWS access. The version is kept in `version.txt` and incremented with [zbump](https://github.com/AdamBien/zeeds/blob/main/zbump).
+
+The manually started workflow [`Publish to Maven Central`](.github/workflows/central.yml) uploads `com.airhacks:zs3` in the version from `version.txt` with [zcentral](https://github.com/AdamBien/zcentral), which takes the metadata from [`.zb`](.zb). The upload is released in the Central Portal by hand.
 
 ---
 
