@@ -41,13 +41,22 @@ The prefix is literal: `config` also matches `configuration/`, `S3Map.of("my-buc
 
 ### Requests
 
-| Operation | Requests |
-|---|---|
-| `get`, `containsKey`, `isEmpty`, `store` | 1 |
-| `put`, `putIfAbsent`, `replace`, `remove` | up to 2, more when another writer interferes |
-| `merge`, `compute` | up to 3, more when another writer interferes |
-| `size`, `keySet` | 1 per 1000 keys |
-| `values`, `entrySet` | 1 per 1000 keys, and 1 per value read |
+| Operation | Requests | S3 operations |
+|---|---|---|
+| `get`, `containsKey` | 1 | [GetObject] |
+| `store` | 1 | [PutObject] |
+| `putAll` | 1 per entry | [PutObject] |
+| `put`, `putIfAbsent`, `replace` | up to 2, more when another writer interferes | [GetObject], [PutObject] |
+| `remove` | up to 2, more when another writer interferes | [GetObject], [DeleteObject] |
+| `merge`, `compute` | up to 3, more when another writer interferes | [GetObject], [PutObject], [DeleteObject] |
+| `isEmpty` | 1 | [ListObjectsV2] |
+| `size`, `keySet` | 1 per 1000 keys | [ListObjectsV2] |
+| `values`, `entrySet` | 1 per 1000 keys, and 1 per value read | [ListObjectsV2], [GetObject] |
+
+[GetObject]: https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html
+[PutObject]: https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObject.html
+[DeleteObject]: https://docs.aws.amazon.com/AmazonS3/latest/API/API_DeleteObject.html
+[ListObjectsV2]: https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListObjectsV2.html
 
 `store` is `put` without the previous value, only on `S3Map`.
 

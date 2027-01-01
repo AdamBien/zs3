@@ -49,6 +49,9 @@ public class S3Map extends AbstractMap<String, String> implements ConcurrentMap<
         this.prefix = Objects.requireNonNull(prefix);
     }
 
+    /// Reads the object with every call, so that changes of other writers are seen.
+    ///
+    /// @see <a href="https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html">GetObject</a>
     @Override
     public String get(Object key) {
         return key instanceof String name
@@ -56,16 +59,24 @@ public class S3Map extends AbstractMap<String, String> implements ConcurrentMap<
                 : null;
     }
 
+    /// Reads the object, because a HEAD request does not tell a missing object from a missing bucket.
+    ///
+    /// @see <a href="https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html">GetObject</a>
     @Override
     public boolean containsKey(Object key) {
         return get(key) != null;
     }
 
     /// Stores without reading: one request instead of the two `put` needs for the previous value.
+    ///
+    /// @see <a href="https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObject.html">PutObject</a>
     public void store(String key, String value) {
         this.bucket.store(objectKey(key), value);
     }
 
+    /// Overwrites the object and answers exactly the value it replaced, even with concurrent writers.
+    ///
+    /// @see <a href="https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObject.html">PutObject</a>
     @Override
     public String put(String key, String value) {
         while (true) {
@@ -79,6 +90,9 @@ public class S3Map extends AbstractMap<String, String> implements ConcurrentMap<
         }
     }
 
+    /// Lets only one of several concurrent writers create the object, for example to acquire a lock.
+    ///
+    /// @see <a href="https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObject.html">PutObject</a>
     @Override
     public String putIfAbsent(String key, String value) {
         while (true) {
@@ -92,6 +106,9 @@ public class S3Map extends AbstractMap<String, String> implements ConcurrentMap<
         }
     }
 
+    /// Updates an existing object, never creates one.
+    ///
+    /// @see <a href="https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObject.html">PutObject</a>
     @Override
     public String replace(String key, String value) {
         var objectKey = objectKey(key);
@@ -106,6 +123,9 @@ public class S3Map extends AbstractMap<String, String> implements ConcurrentMap<
         }
     }
 
+    /// Updates only the value the caller expects, so that no change of another writer is lost.
+    ///
+    /// @see <a href="https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObject.html">PutObject</a>
     @Override
     public boolean replace(String key, String expected, String value) {
         var objectKey = objectKey(key);
@@ -120,6 +140,9 @@ public class S3Map extends AbstractMap<String, String> implements ConcurrentMap<
         }
     }
 
+    /// Removes the object and answers exactly the value that was removed, even with concurrent writers.
+    ///
+    /// @see <a href="https://docs.aws.amazon.com/AmazonS3/latest/API/API_DeleteObject.html">DeleteObject</a>
     @Override
     public String remove(Object key) {
         if (!(key instanceof String name)) {
@@ -137,6 +160,9 @@ public class S3Map extends AbstractMap<String, String> implements ConcurrentMap<
         }
     }
 
+    /// Removes only the value the caller expects, for example to release only the own lock.
+    ///
+    /// @see <a href="https://docs.aws.amazon.com/AmazonS3/latest/API/API_DeleteObject.html">DeleteObject</a>
     @Override
     public boolean remove(Object key, Object expected) {
         if (!(key instanceof String name)) {
@@ -160,33 +186,49 @@ public class S3Map extends AbstractMap<String, String> implements ConcurrentMap<
                 .isPresent();
     }
 
+    /// Stores entry by entry, not atomically: a failure keeps the entries stored before it.
+    ///
+    /// @see <a href="https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObject.html">PutObject</a>
     @Override
     public void putAll(Map<? extends String, ? extends String> entries) {
         entries.forEach(this::store);
     }
 
+    /// Counts by listing every key, because S3 does not offer the number of keys.
+    ///
+    /// @see <a href="https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListObjectsV2.html">ListObjectsV2</a>
     @Override
     public int size() {
         return Math.clamp(keys().count(), 0, Integer.MAX_VALUE);
     }
 
+    /// Requests the first page of keys only, unlike `size`.
+    ///
+    /// @see <a href="https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListObjectsV2.html">ListObjectsV2</a>
     @Override
     public boolean isEmpty() {
         return keys().findFirst().isEmpty();
     }
 
+    /// Offers the keys without reading any object.
+    ///
+    /// @see <a href="https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListObjectsV2.html">ListObjectsV2</a>
     @Override
     public Set<String> keySet() {
         return new KeyView(this);
     }
 
     /// The values are read one by one while iterating; an object removed in the meantime is skipped.
+    ///
+    /// @see <a href="https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html">GetObject</a>
     @Override
     public Collection<String> values() {
         return new ValueView(this);
     }
 
     /// Each entry reads its value when it is asked for it.
+    ///
+    /// @see <a href="https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListObjectsV2.html">ListObjectsV2</a>
     @Override
     public Set<Entry<String, String>> entrySet() {
         return new EntryView(this);
