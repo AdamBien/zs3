@@ -39,6 +39,12 @@ void main() {
 
 The prefix is literal: `config` also matches `configuration/`, `S3Map.of("my-bucket")` is the whole bucket. `S3Map.of("my-bucket", "config/", "eu-central-1")` names the region of the bucket, for an application whose environment names another one or none. The constructor takes a given `ZSigV4` instead of the access in the environment. Declare fields and parameters as `ConcurrentMap<String, String>` and a `ConcurrentHashMap` replaces the bucket in tests.
 
+### As source
+
+Instead of the JAR, zs3 can be embedded as a [BCE](https://bce.design) subsystem: copy `airhacks/zs3` and `airhacks/zsigv4` next to the top-level package of the application, and call `S3Map` from a control.
+
+Declare `Origin` in the application's base package instead of `airhacks.zs3`, and mark both copied packages with it: `airhacks.zs3` with the copied version of zs3, `airhacks.zsigv4` with the one it already names.
+
 ### Requests
 
 | Operation | Requests | S3 operations |
@@ -105,3 +111,7 @@ export AWS_REGION="$(aws configure get region)"
 Required permissions: `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject` and `s3:ListBucket`. Without `s3:ListBucket`, S3 denies access to an absent key instead of reporting it as absent.
 
 The script `zs3bucket` reads the same variables; a region given as the last argument replaces the one of the environment. `create` requires `s3:CreateBucket` and `s3:ListBucket`, `delete` requires `s3:DeleteBucket`.
+
+---
+
+architecture by [bce.design](https://bce.design) | package docs by [sbce.space](https://sbce.space) | built by [zb](https://github.com/AdamBien/zb) | tested by [zunit](https://github.com/AdamBien/zunit)
