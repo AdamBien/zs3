@@ -24,7 +24,17 @@ The manually started workflow [`Publish to Maven Central`](.github/workflows/cen
 
 ## Use
 
-With `zbo/zs3.jar` on the classpath:
+zs3 is available from [Maven Central](https://central.sonatype.com/artifact/com.airhacks/zs3):
+
+```xml
+<dependency>
+    <groupId>com.airhacks</groupId>
+    <artifactId>zs3</artifactId>
+    <version>2027.01.01.09</version>
+</dependency>
+```
+
+With this dependency, or `zbo/zs3.jar` on the classpath:
 
 ```java
 import airhacks.zs3.bucket.boundary.S3Map;
@@ -40,6 +50,25 @@ void main() {
 ```
 
 The prefix is literal: `config` also matches `configuration/`, `S3Map.of("my-bucket")` is the whole bucket. `S3Map.of("my-bucket", "config/", "eu-central-1")` names the region of the bucket, for an application whose environment names another one or none. The constructor takes a given `ZSigV4` instead of the access in the environment. Declare fields and parameters as `ConcurrentMap<String, String>` and a `ConcurrentHashMap` replaces the bucket in tests.
+
+### In a script
+
+A single-file Java script needs no build of its own, the JAR is in the classpath of its shebang. An executable file `config`, without the extension `.java`:
+
+```java
+#!/usr/bin/env -Sjava\_--source\_25\_-cp\_./zbo/zs3.jar
+
+import airhacks.zs3.bucket.boundary.S3Map;
+
+void main(String... args) {
+    var config = S3Map.of(args[0], "config/");
+    config.forEach((key, value) -> IO.println(key + "=" + value));
+}
+```
+
+`./config my-bucket` prints the entries below `config/`. The path `./zbo/zs3.jar` is relative to the current directory; for a script on the `PATH`, name the JAR with `${HOME}` or an absolute path. In the shebang, `\_` stands for a blank.
+
+The script [`zs3`](zs3) is a complete example, see [Demo](#demo). Such scripts are written with the skill `java-cli-script` from [airails.dev](https://airails.dev).
 
 ### As source
 
