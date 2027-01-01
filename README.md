@@ -37,7 +37,7 @@ export AWS_REGION="$(aws configure get region)"
 java -cp zs3.jar Hello.java
 ```
 
-zs3 does not create buckets. Without one, run `./zs3bucket create my-bucket` with the script [`zs3bucket`](zs3bucket) from this repository. `./zs3bucket create` generates a short random name such as `zs3-k3v9qa` and prints it.
+zs3 does not create buckets. Without one, run `./zs3bucket create my-bucket` with the script [`zs3bucket`](zs3bucket) from this repository. `./zs3bucket create` generates a short random name such as `zs3-k3v9qa` and prints it, `./zs3bucket create -region eu-central-1` does so in the given region.
 
 ## Use
 
@@ -184,7 +184,7 @@ export AWS_REGION="$(aws configure get region)"
 
 Required permissions: `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject` and `s3:ListBucket`. Without `s3:ListBucket`, S3 denies access to an absent key instead of reporting it as absent.
 
-The script `zs3bucket` reads the same variables; a region given after the bucket replaces the one of the environment. `create` requires `s3:CreateBucket` and `s3:ListBucket`, `delete` requires `s3:DeleteBucket`.
+The script `zs3bucket` reads the same variables; a region given after the bucket, or with `-region` when the name is generated, replaces the one of the environment. `create` requires `s3:CreateBucket` and `s3:ListBucket`, `delete` requires `s3:DeleteBucket`.
 
 ## Build
 

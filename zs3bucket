@@ -5,8 +5,9 @@ import module java.net.http;
 interface Boundary {
 
     String NAME = MethodHandles.lookup().lookupClass().getEnclosingClass().getName();
-    String VERSION = "2027-01-01.5";
+    String VERSION = "2027-01-01.6";
     String CREATE = "create";
+    String REGION_OPTION = "-region";
 
     static void run(List<String> arguments) {
         IO.println(NAME + " " + VERSION);
@@ -51,11 +52,17 @@ interface Boundary {
     }
 
     static boolean isComplete(List<String> arguments) {
-        return arguments.equals(List.of(CREATE)) || arguments.size() == 2 || arguments.size() == 3;
+        return isUnnamed(arguments) || arguments.size() == 2 || arguments.size() == 3;
+    }
+
+    /// The option marks the region, because a region alone is also a valid bucket name.
+    static boolean isUnnamed(List<String> arguments) {
+        return arguments.equals(List.of(CREATE))
+                || arguments.size() == 3 && arguments.subList(0, 2).equals(List.of(CREATE, REGION_OPTION));
     }
 
     static Entity.BucketName bucket(List<String> arguments) {
-        return arguments.size() == 1
+        return isUnnamed(arguments)
                 ? Entity.BucketName.generated()
                 : new Entity.BucketName(arguments.get(1));
     }
@@ -78,13 +85,13 @@ interface Boundary {
     static String usage() {
         return """
                 Usage: %1$s <command> <bucket> [region]
-                       %1$s create
+                       %1$s create [-region <region>]
 
                 Commands:
                   create    create the bucket in the region, without a bucket under a generated name
                   delete    delete the bucket, refused by S3 unless it is empty
 
-                A generated name is 'zs3-' followed by 6 random letters and digits; its region comes from the environment.
+                A generated name is 'zs3-' followed by 6 random letters and digits.
                 Without a region, AWS_REGION, then AWS_DEFAULT_REGION, then us-east-1 is used.
 
                 Options:
