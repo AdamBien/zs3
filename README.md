@@ -1,8 +1,8 @@
 # zs3
 
-An Amazon S3 bucket as a `java.util.concurrent.ConcurrentMap`, in a single 31 KB JAR for Java 25+.
+An Amazon S3 bucket as a `java.util.concurrent.ConcurrentMap`, in a single 32 KB JAR for Java 25+.
 
-- **31 KB, zero dependencies.** Nothing but the Java standard library: no AWS SDK, no transitive dependencies, no configuration files.
+- **32 KB, zero dependencies.** Nothing but the Java standard library: no AWS SDK, no transitive dependencies, no configuration files.
 - **About 10 µs on top of the HTTP request.** Signing and mapping included, a `get` is as fast as the network and S3 allow ([measured](#overhead)).
 - **Few requests.** `get` and `store` send one, `keySet` one per 1000 keys. Values are read only when asked for ([all operations](#requests)).
 - **Atomic across JVMs.** `putIfAbsent`, `replace`, `remove` and `merge` use S3 conditional requests: a lock needs no additional service.
@@ -71,9 +71,11 @@ void main() {
 ```java
 import airhacks.zs3.bucket.entity.Region;
 
-S3Map.of("my-bucket", Region.of("eu-central-1"));
-S3Map.of("my-bucket", Region.of("eu-central-1"), "config/");    // "greeting" is the object config/greeting
+S3Map.of("my-bucket", Region.EU_CENTRAL_1);
+S3Map.of("my-bucket", Region.EU_CENTRAL_1, "config/");    // "greeting" is the object config/greeting
 ```
+
+`Region.of("eu-central-1")` takes the name as text, also of a region without a constant: a new one, one in GovCloud or one of an S3-compatible service.
 
 The prefix is literal: `config` also matches `configuration/`. The constructor takes a given `ZSigV4`; `new S3Map(ZSigV4.fromEnvironment(), "my-bucket", "config/")` combines a prefix with the region of the environment.
 
