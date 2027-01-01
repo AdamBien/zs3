@@ -89,9 +89,13 @@ The script [`zs3`](zs3) is a complete example, see [Demo](#demo). Such scripts a
 
 ### As source
 
-Instead of the JAR, zs3 can be embedded as a [BCE](https://bce.design) subsystem: copy `airhacks/zs3` and `airhacks/zsigv4` next to the top-level package of the application, and call `S3Map` from a control.
+Instead of the JAR, zs3 can be embedded as a [BCE](https://bce.design) subsystem. This is a task for a coding agent with the skill [`java-conventions`](https://github.com/AdamBien/airails/blob/main/java/java-conventions/SKILL.md#copied-source) from [airails.dev](https://airails.dev), not for manual work:
 
-Declare `Origin` in the application's base package instead of `airhacks.zs3`, and mark both copied packages with it: `airhacks.zs3` with the copied version of zs3, `airhacks.zsigv4` with the one it already names.
+```
+/java-conventions embed https://github.com/AdamBien/zs3 as source
+```
+
+The agent copies `airhacks/zs3` and `airhacks/zsigv4` next to the top-level package of the application. Following the skill, it also declares the annotation `Origin` in the application's base package and marks both copies with their repository and version. A control of the application then calls `S3Map`.
 
 ### Requests
 
