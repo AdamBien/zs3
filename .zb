@@ -4,3 +4,7 @@ jar.file.name=zs3.jar
 resources.dir=<discovered by zb>
 sources.dir=<discovered by zb>
 post.build.hook=zunit
+groupId=com.airhacks
+description=An Amazon S3 bucket as a java.util.concurrent.ConcurrentMap, atomic across JVMs through S3 conditional requests. Only the Java standard library is required.
+license.name=MIT
+license.url=https://opensource.org/license/mit

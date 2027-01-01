@@ -20,6 +20,8 @@ zb
 
 `zb` compiles, packages `zbo/zs3.jar` and runs the tests against a stand-in for S3, without AWS access. The version is kept in `version.txt` and incremented with [zbump](https://github.com/AdamBien/zeeds/blob/main/zbump).
 
+The manually started workflow [`Publish to Maven Central`](.github/workflows/central.yml) uploads `com.airhacks:zs3` in the version from `version.txt` with [zcentral](https://github.com/AdamBien/zcentral), which takes the metadata from [`.zb`](.zb). The upload is released in the Central Portal by hand.
+
 ## Use
 
 With `zbo/zs3.jar` on the classpath:
