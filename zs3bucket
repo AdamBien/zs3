@@ -5,7 +5,8 @@ import module java.net.http;
 interface Boundary {
 
     String NAME = MethodHandles.lookup().lookupClass().getEnclosingClass().getName();
-    String VERSION = "2026-12-31.3";
+    String VERSION = "2027-01-01.5";
+    String CREATE = "create";
 
     static void run(List<String> arguments) {
         IO.println(NAME + " " + VERSION);
@@ -25,15 +26,16 @@ interface Boundary {
     }
 
     static Entity.Outcome perform(List<String> arguments, Map<String, String> environment) {
-        if (arguments.size() < 2 || arguments.size() > 3) {
-            return Entity.Outcome.failed("expected a command, a bucket and optionally a region (see -help)");
+        if (!isComplete(arguments)) {
+            return Entity.Outcome.failed("expected a command, a bucket and optionally a region, only '%s' works without a bucket (see -help)"
+                    .formatted(CREATE));
         }
         try {
             var command = arguments.getFirst();
-            var bucket = new Entity.BucketName(arguments.get(1));
+            var bucket = bucket(arguments);
             var access = access(arguments, environment);
             return switch (command) {
-                case "create" -> Control.create(access, bucket)
+                case CREATE -> Control.create(access, bucket)
                         ? Entity.Outcome.done("created '%s' in %s".formatted(bucket.name(), access.region()))
                         : Entity.Outcome.nothingToDo("the bucket '%s' is already present".formatted(bucket.name()));
                 case "delete" -> Control.delete(access, bucket)
@@ -46,6 +48,16 @@ interface Boundary {
         } catch (ZSigV4.Failure failure) {
             return Entity.Outcome.failed(report(failure));
         }
+    }
+
+    static boolean isComplete(List<String> arguments) {
+        return arguments.equals(List.of(CREATE)) || arguments.size() == 2 || arguments.size() == 3;
+    }
+
+    static Entity.BucketName bucket(List<String> arguments) {
+        return arguments.size() == 1
+                ? Entity.BucketName.generated()
+                : new Entity.BucketName(arguments.get(1));
     }
 
     /// The region of the arguments replaces the one of the environment.
@@ -65,12 +77,14 @@ interface Boundary {
 
     static String usage() {
         return """
-                Usage: %s <command> <bucket> [region]
+                Usage: %1$s <command> <bucket> [region]
+                       %1$s create
 
                 Commands:
-                  create    create the bucket in the region
+                  create    create the bucket in the region, without a bucket under a generated name
                   delete    delete the bucket, refused by S3 unless it is empty
 
+                A generated name is 'zs3-' followed by 6 random letters and digits; its region comes from the environment.
                 Without a region, AWS_REGION, then AWS_DEFAULT_REGION, then us-east-1 is used.
 
                 Options:
@@ -168,11 +182,22 @@ interface Entity {
     record BucketName(String name) {
 
         static final Pattern VALID = Pattern.compile("[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]");
+        static final String GENERATED_PREFIX = "zs3-";
+        static final int RANDOM_CHARACTERS = 6;
 
         public BucketName {
             if (!VALID.matcher(name).matches()) {
                 throw new IllegalArgumentException("'%s' is not a valid bucket name".formatted(name));
             }
+        }
+
+        /// Random, because a bucket name is unique across all AWS accounts. Short, because a name already taken
+        /// is refused and the next call generates another one.
+        static BucketName generated() {
+            var random = new SecureRandom().ints(RANDOM_CHARACTERS, 0, Character.MAX_RADIX)
+                    .mapToObj(digit -> Integer.toString(digit, Character.MAX_RADIX))
+                    .collect(Collectors.joining());
+            return new BucketName(GENERATED_PREFIX + random);
         }
     }
 

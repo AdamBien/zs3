@@ -2,9 +2,12 @@ import module jdk.httpserver;
 
 /// Each row runs the script `zs3bucket` against a stand-in for S3 that holds an empty and a filled bucket.
 /// `raced-bucket` is created by someone else between two requests, `foreign-bucket` belongs to another account.
+/// A generated name is random; the output and the requests are compared with `GENERATED` in its place.
 record Case(String region, List<String> line, int status, String report, List<String> requests) {}
 
 static final String LISTING = "?list-type=2&max-keys=1";
+static final String GENERATED = "generated-bucket";
+static final String GENERATED_NAME = "zs3-[0-9a-z]{6}";
 static final String EU_LOCATION = "<LocationConstraint>eu-central-1</LocationConstraint>";
 
 void main() {
@@ -19,6 +22,8 @@ void main() {
                 List.of("GET /new-bucket" + LISTING, "PUT /new-bucket " + EU_LOCATION)),
         new Case(eu, List.of("create", "new-bucket", us), 0, "created 'new-bucket' in us-east-1",
                 List.of("GET /new-bucket" + LISTING, "PUT /new-bucket")),
+        new Case(eu, List.of("create"), 0, "created '%s' in eu-central-1".formatted(GENERATED),
+                List.of("GET /" + GENERATED + LISTING, "PUT /" + GENERATED + " " + EU_LOCATION)),
         new Case(us, List.of("create", "new-bucket", ""), 2, "'' is not a valid region", List.of()),
         new Case("", List.of("create", "new-bucket"), 2, "'' is not a valid region", List.of()),
         new Case(us, List.of("create", "empty-bucket"), 1, "already present", List.of("GET /empty-bucket" + LISTING)),
@@ -63,7 +68,8 @@ void run(Case c, int port, List<String> requests) throws IOException, Interrupte
         process.destroyForcibly();
         throw new AssertionError("%s did not finish".formatted(c.line()));
     }
-    var output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+    var output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8)
+            .replaceAll(GENERATED_NAME, GENERATED);
     assert process.exitValue() == c.status() && output.contains(c.report())
         : "%s: expected %d '%s' but got %d '%s'".formatted(c.line(), c.status(), c.report(), process.exitValue(), output);
     assert requests.equals(c.requests()) : "%s: expected %s but got %s".formatted(c.line(), c.requests(), requests);
@@ -74,7 +80,7 @@ void answer(HttpExchange exchange, List<String> requests) throws IOException {
         var payload = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
         var location = payload.replaceAll("^<CreateBucketConfiguration [^>]*>|</CreateBucketConfiguration>$", "");
         var method = exchange.getRequestMethod();
-        requests.add("%s %s %s".formatted(method, exchange.getRequestURI(), location).strip());
+        requests.add("%s %s %s".formatted(method, exchange.getRequestURI(), location).strip().replaceAll(GENERATED_NAME, GENERATED));
         var error = error(method, exchange.getRequestURI().getPath().substring(1));
         var body = error.isEmpty() ? "" : "<Error><Code>%s</Code><Message>%s</Message></Error>".formatted(error, error);
         exchange.sendResponseHeaders(status(error), body.isEmpty() ? -1 : body.length());
