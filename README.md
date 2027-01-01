@@ -23,8 +23,8 @@ Save as `Hello.java`, with the name of your bucket:
 import airhacks.zs3.bucket.boundary.S3Map;
 
 void main() {
-    var config = S3Map.of("my-bucket", "config/");
-    config.put("greeting", "hello");           // stores the object config/greeting
+    var config = S3Map.of("my-bucket");
+    config.put("greeting", "hello");           // stores the object greeting
     IO.println(config.get("greeting"));
 }
 ```
@@ -57,7 +57,7 @@ The operations of a `ConcurrentMap`, on S3:
 import airhacks.zs3.bucket.boundary.S3Map;
 
 void main() {
-    var config = S3Map.of("my-bucket", "config/");
+    var config = S3Map.of("my-bucket");
 
     config.store("greeting", "hello");                        // one request, put needs two for the previous value
     var acquired = config.putIfAbsent("lock", "me") == null;
@@ -66,7 +66,18 @@ void main() {
 }
 ```
 
-The prefix is literal: `config` also matches `configuration/`, `S3Map.of("my-bucket")` is the whole bucket. `S3Map.of("my-bucket", "config/", "eu-central-1")` names the region of the bucket, for an application whose environment names another one or none. The constructor takes a given `ZSigV4` instead of the access in the environment. Declare fields and parameters as `ConcurrentMap<String, String>` and a `ConcurrentHashMap` replaces the bucket in tests.
+`S3Map.of("my-bucket")` takes the region from the environment. An application whose environment names another region or none gives it to the factory, optionally with a prefix:
+
+```java
+import airhacks.zs3.bucket.entity.Region;
+
+S3Map.of("my-bucket", Region.of("eu-central-1"));
+S3Map.of("my-bucket", Region.of("eu-central-1"), "config/");    // "greeting" is the object config/greeting
+```
+
+The prefix is literal: `config` also matches `configuration/`. The constructor takes a given `ZSigV4`; `new S3Map(ZSigV4.fromEnvironment(), "my-bucket", "config/")` combines a prefix with the region of the environment.
+
+Declare fields and parameters as `ConcurrentMap<String, String>` and a `ConcurrentHashMap` replaces the bucket in tests.
 
 ### In a script
 
@@ -78,12 +89,12 @@ A single-file Java script needs no build of its own, the JAR is in the classpath
 import airhacks.zs3.bucket.boundary.S3Map;
 
 void main(String... args) {
-    var config = S3Map.of(args[0], "config/");
+    var config = S3Map.of(args[0]);
     config.forEach((key, value) -> IO.println(key + "=" + value));
 }
 ```
 
-`./config my-bucket` prints the entries below `config/`. The path `./zs3.jar`, the download of the [quick start](#quick-start), is relative to the current directory; for a script on the `PATH`, name the JAR with `${HOME}` or an absolute path. In the shebang, `\_` stands for a blank.
+`./config my-bucket` prints the entries of the bucket. The path `./zs3.jar`, the download of the [quick start](#quick-start), is relative to the current directory; for a script on the `PATH`, name the JAR with `${HOME}` or an absolute path. In the shebang, `\_` stands for a blank.
 
 The script [`zs3`](zs3) is a complete example, see [Demo](#demo). Such scripts are written with the skill `java-cli-script` from [airails.dev](https://airails.dev).
 

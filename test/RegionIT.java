@@ -4,10 +4,12 @@ import module jdk.httpserver;
 /// the requests have to be signed for the given one, with the credentials of the environment.
 static final String APPLICATION = """
         import airhacks.zs3.bucket.boundary.S3Map;
+        import airhacks.zs3.bucket.entity.Region;
 
         void main() {
-            S3Map.of("my-bucket", "config/", "eu-central-1").store("a", "1");
-            S3Map.of("my-bucket", "config/").store("a", "1");
+            S3Map.of("my-bucket", Region.of("eu-central-1")).store("a", "1");
+            S3Map.of("my-bucket", Region.of("eu-west-1"), "config/").store("a", "1");
+            S3Map.of("my-bucket").store("a", "1");
         }
         """;
 
@@ -24,7 +26,7 @@ void main() throws Exception {
         server.stop(0);
         Files.delete(application);
     }
-    var expected = List.of("test/eu-central-1/s3", "test/us-west-2/s3");
+    var expected = List.of("test/eu-central-1/s3", "test/eu-west-1/s3", "test/us-west-2/s3");
     assert expected.equals(scopes) : "expected %s but got %s".formatted(expected, scopes);
 }
 

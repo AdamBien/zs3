@@ -12,4 +12,8 @@ public record Region(String name) {
             throw new IllegalArgumentException("'%s' is not a valid region".formatted(name));
         }
     }
+
+    public static Region of(String name) {
+        return new Region(name);
+    }
 }

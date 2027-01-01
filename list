@@ -1,0 +1,9 @@
+#!/usr/bin/env -Sjava\_--source\_25\_-cp\_./zbo/zs3.jar
+
+import airhacks.zs3.bucket.boundary.S3Map;
+import airhacks.zsigv4.ZSigV4;
+
+void main(String... args) {
+        var config = S3Map.of("duke",Region.of("eu-central-1"));
+        config.forEach((key, value) -> IO.println(key + "=" + value));
+}
